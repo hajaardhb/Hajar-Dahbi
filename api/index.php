@@ -105,6 +105,10 @@ $modules = [
             [
                 "title" => "Axe 3 — NoSQL (MongoDB — Manipulation des tableaux (Arrays)) - Atelier 3",
                 "file" => "docs/mongodb3.pdf"
+            ],
+            [
+                "title" => "Axe 3 — NoSQL (MongoDB — Requêtes avancées et agrégations dans un système de vente avec MongoDB) - Atelier 4",
+                "file" => "docs/mongodb4.pdf"
             ]
         ]
     ],
