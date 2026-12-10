@@ -117,6 +117,10 @@ $modules = [
             [
                 "title" => "Axe 3 — NoSQL (Application graphique Python + MongoDB Atlas) - Atelier 6",
                 "file" => "docs/mongodb6.pdf"
+            ],
+            [
+                "title" => "Axe 3 — NoSQL (Gestion des données NoSQL) - Atelier 7",
+                "file" => "docs/effsql.pdf"
             ]
         ]
     ],
