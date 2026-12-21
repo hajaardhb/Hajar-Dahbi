@@ -127,12 +127,16 @@ $modules = [
 
     [
         "code" => "M204",
-        "title" => "Développement Front-End",
+        "title" => "Développement Front-End avec React",
         "description" => "Concevoir des interfaces web modernes et interactives.",
         "ateliers" => [
             [
-                "title" => "Atelier 1",
-                "file" => "pdf/M203/atelier1.pdf"
+                "title" => "Atelier 1 - Exercices de révision",
+                "file" => "docs/js1.pdf"
+            ],
+            [
+                "title" => "Atelier 2 - Jeu pierre, papier, ciseaux",
+                "file" => "docs/js2.pdf"
             ]
         ]
     ],

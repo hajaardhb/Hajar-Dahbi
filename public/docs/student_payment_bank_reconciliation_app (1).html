@@ -1,0 +1,1869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PayTrack Edu — Student Payments & Bank Reconciliation</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- PDF.js for real PDF text extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Print styling for clean receipt output */
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #printable-receipt-area,
+      #printable-receipt-area * {
+        visibility: visible !important;
+      }
+      #printable-receipt-area {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 24px !important;
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        background: #ffffff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row antialiased selection:bg-indigo-100 selection:text-indigo-800">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Sidebar Navigation (Desktop) & Top Bar (Mobile) -->
+  <aside class="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-slate-200 flex-shrink-0 flex flex-col justify-between z-20">
+    <div>
+      <!-- Brand Header -->
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="landmark" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="font-bold text-slate-900 text-base leading-tight">PayTrack Edu</h1>
+            <p class="text-xs text-slate-500 font-medium">Payment & Reconciliation</p>
+          </div>
+        </div>
+        <button id="mobile-menu-btn" class="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav id="nav-menu" class="hidden md:flex flex-col p-3 gap-1">
+        <button data-tab="dashboard" class="nav-btn active flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-indigo-50 text-indigo-700">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Dashboard</span>
+        </button>
+        <button data-tab="students" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-all">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span>Students</span>
+          <span id="nav-student-count" class="ml-auto text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">0</span>
+        </button>
+        <button data-tab="new-payment" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-all">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Record Payment</span>
+        </button>
+        <button data-tab="history" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-all">
+          <i data-lucide="receipt" class="w-4 h-4"></i>
+          <span>History & Receipts</span>
+          <span id="nav-payment-count" class="ml-auto text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">0</span>
+        </button>
+        <button data-tab="reconciliation" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-all">
+          <i data-lucide="file-check-2" class="w-4 h-4"></i>
+          <span>Bank Reconciliation</span>
+          <span id="nav-verify-badge" class="ml-auto text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-semibold hidden">0</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Bottom Sidebar Info & Reset -->
+    <div class="hidden md:block p-4 border-t border-slate-100 space-y-3">
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/60">
+        <div class="flex items-center gap-2 text-xs font-semibold text-slate-700 mb-1">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>MVP Prototype Mode</span>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          Data is saved locally in your browser. Use fictitious SPECIMEN statements for testing.
+        </p>
+      </div>
+      <button onclick="openResetModal()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors">
+        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+        <span>Reset Demo Data</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+
+    <!-- ==================== TAB 1: DASHBOARD ==================== -->
+    <section id="tab-dashboard" class="tab-content space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-900">Overview Dashboard</h2>
+          <p class="text-sm text-slate-500 mt-0.5">Track student payment proofs and monthly bank statement reconciliation.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="switchTab('new-payment')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 shadow-sm transition-all">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Record Payment</span>
+          </button>
+          <button onclick="switchTab('reconciliation')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 shadow-sm transition-all">
+            <i data-lucide="upload" class="w-4 h-4 text-indigo-600"></i>
+            <span>Reconcile PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Students</span>
+            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+              <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div id="kpi-students" class="text-2xl font-bold text-slate-900">0</div>
+          <p class="text-xs text-slate-500 mt-1">Registered profiles</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Payments</span>
+            <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <i data-lucide="wallet" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div id="kpi-payments" class="text-2xl font-bold text-slate-900">0</div>
+          <p id="kpi-total-amount" class="text-xs text-slate-500 mt-1">0.00 MAD recorded</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Confirmed</span>
+            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div id="kpi-confirmed" class="text-2xl font-bold text-emerald-600">0</div>
+          <p class="text-xs text-slate-500 mt-1">Verified on bank PDF</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">To Verify</span>
+            <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+              <i data-lucide="help-circle" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div id="kpi-verify" class="text-2xl font-bold text-amber-600">0</div>
+          <p class="text-xs text-slate-500 mt-1">Needs human review</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider">Discrepancy / Missing</span>
+            <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+              <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div id="kpi-issues" class="text-2xl font-bold text-rose-600">0</div>
+          <p class="text-xs text-slate-500 mt-1">Mismatch or not found</p>
+        </div>
+      </div>
+
+      <!-- Workflow Guide Banner -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+        <h3 class="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+          <span>Quick Workflow Guide</span>
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold mb-2">1</span>
+            <h4 class="text-xs font-semibold text-slate-900">Register Student</h4>
+            <p class="text-xs text-slate-500 mt-1">Add student details (Full Name, Student ID, Program) in the Students tab.</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold mb-2">2</span>
+            <h4 class="text-xs font-semibold text-slate-900">Log Transfer Proof</h4>
+            <p class="text-xs text-slate-500 mt-1">Record amount, date, and reference from the student's transfer slip.</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold mb-2">3</span>
+            <h4 class="text-xs font-semibold text-slate-900">Issue Provisional Receipt</h4>
+            <p class="text-xs text-slate-500 mt-1">Print a unique receipt confirming proof reception (not final bank clearance).</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold mb-2">4</span>
+            <h4 class="text-xs font-semibold text-slate-900">Match Bank PDF</h4>
+            <p class="text-xs text-slate-500 mt-1">Upload monthly bank statement PDF to auto-match and verify transactions.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Payments Table -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-base font-semibold text-slate-900">Recent Recorded Payments</h3>
+          <button onclick="switchTab('history')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">View all &rarr;</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50/80 border-b border-slate-200/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <th class="py-3 px-4">Receipt #</th>
+                <th class="py-3 px-4">Student</th>
+                <th class="py-3 px-4">Amount</th>
+                <th class="py-3 px-4">Transfer Date</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="dashboard-recent-table" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: STUDENTS ==================== -->
+    <section id="tab-students" class="tab-content hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-900">Student Directory</h2>
+          <p class="text-sm text-slate-500 mt-0.5">Register students and manage their enrollment profiles.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Add Student Form -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm h-fit">
+          <h3 class="text-base font-semibold text-slate-900 mb-4 flex items-center gap-2">
+            <i data-lucide="user-plus" class="w-4 h-4 text-indigo-600"></i>
+            <span>Register New Student</span>
+          </h3>
+          <form id="add-student-form" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name <span class="text-rose-500">*</span></label>
+              <input type="text" id="stu-name" required placeholder="e.g., Yasmine El Amrani" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Student ID / Code <span class="text-rose-500">*</span></label>
+              <input type="text" id="stu-code" required placeholder="e.g., STU-2026-106" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Program / Course <span class="text-rose-500">*</span></label>
+              <input type="text" id="stu-program" required placeholder="e.g., MSc Data Science" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+                <input type="email" id="stu-email" placeholder="student@edu.ma" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Phone</label>
+                <input type="text" id="stu-phone" placeholder="+212 6 00 00 00 00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 shadow-sm transition-all flex items-center justify-center gap-2">
+              <i data-lucide="check" class="w-4 h-4"></i>
+              <span>Save Student</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Student List -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+          <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h3 class="text-base font-semibold text-slate-900">Registered Students</h3>
+            <div class="relative w-full sm:w-64">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="student-search" placeholder="Search name, ID, program..." class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50/80 border-b border-slate-200/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <th class="py-3 px-4">Student</th>
+                  <th class="py-3 px-4">ID</th>
+                  <th class="py-3 px-4">Program</th>
+                  <th class="py-3 px-4">Contact</th>
+                  <th class="py-3 px-4 text-right">Quick Action</th>
+                </tr>
+              </thead>
+              <tbody id="students-table-body" class="divide-y divide-slate-100 text-sm">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: NEW PAYMENT ==================== -->
+    <section id="tab-new-payment" class="tab-content hidden space-y-6">
+      <div>
+        <h2 class="text-2xl font-bold text-slate-900">Record Student Payment</h2>
+        <p class="text-sm text-slate-500 mt-0.5">Enter details from the transfer proof presented by the student to issue a provisional receipt.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm">
+          <form id="record-payment-form" class="space-y-5">
+            <!-- Student Selection or Quick Add -->
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70 space-y-3">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-slate-700 uppercase tracking-wider">1. Student Selection</label>
+                <button type="button" id="toggle-quick-student" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1">
+                  <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                  <span>+ New Student</span>
+                </button>
+              </div>
+
+              <div id="existing-student-select-wrap">
+                <select id="pay-student-id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                  <!-- Populated by JS -->
+                </select>
+              </div>
+
+              <!-- Quick Inline Student Creation -->
+              <div id="quick-student-fields" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Full Name *</label>
+                  <input type="text" id="quick-stu-name" placeholder="Student Full Name" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Student ID *</label>
+                  <input type="text" id="quick-stu-code" placeholder="STU-2026-..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">Program</label>
+                  <input type="text" id="quick-stu-program" placeholder="e.g., Bachelor IT" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Transfer Details -->
+            <div class="space-y-4">
+              <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">2. Transfer Proof Information</label>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Amount Paid <span class="text-rose-500">*</span></label>
+                  <input type="number" step="0.01" min="1" id="pay-amount" required placeholder="e.g., 4500.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Currency <span class="text-rose-500">*</span></label>
+                  <select id="pay-currency" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                    <option value="MAD">MAD (Dirham)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="USD">USD ($)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Transfer Date (on proof) <span class="text-rose-500">*</span></label>
+                  <input type="date" id="pay-date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Transaction Reference <span class="text-slate-400 font-normal">(Optional)</span></label>
+                  <input type="text" id="pay-ref" placeholder="e.g., VIR-984512" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Payer Name / Label Shown on Proof <span class="text-rose-500">*</span></label>
+                  <input type="text" id="pay-label" required placeholder="e.g., VIR M. KARIM BENALI TUITION" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+                  <p class="text-[11px] text-slate-400 mt-1">Helps match parent/third-party names or abbreviations on bank PDF.</p>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Recorded By (Employee Name) <span class="text-rose-500">*</span></label>
+                  <input type="text" id="pay-employee" required value="Sara Mansouri" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-2 flex items-center justify-end gap-3">
+              <button type="reset" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50">Clear</button>
+              <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 shadow-sm transition-all flex items-center gap-2">
+                <i data-lucide="printer" class="w-4 h-4"></i>
+                <span>Save & Generate Receipt</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Important Notice Card -->
+        <div class="space-y-4">
+          <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-5">
+            <div class="flex items-center gap-2 text-amber-800 font-semibold text-sm mb-2">
+              <i data-lucide="info" class="w-4 h-4 text-amber-600"></i>
+              <span>Receipt Policy Notice</span>
+            </div>
+            <p class="text-xs text-amber-900/80 leading-relaxed">
+              Every generated receipt carries a unique tracking number and confirms <strong>only that the payment proof was received and logged</strong> by the office.
+            </p>
+            <p class="text-xs text-amber-900/80 leading-relaxed mt-2">
+              Final financial clearance is strictly confirmed after matching against the official monthly bank statement PDF.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: HISTORY & RECEIPTS ==================== -->
+    <section id="tab-history" class="tab-content hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-900">Payment History & Receipts</h2>
+          <p class="text-sm text-slate-500 mt-0.5">Search recorded payments, inspect reconciliation statuses, and reprint receipts.</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <!-- Filters -->
+        <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row gap-3 justify-between">
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="history-search" placeholder="Search receipt #, student, reference, label..." class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="history-status-filter" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+              <option value="ALL">All Statuses</option>
+              <option value="Confirmé">Confirmed (Confirmé)</option>
+              <option value="À vérifier">To Verify (À vérifier)</option>
+              <option value="Écart détecté">Discrepancy (Écart détecté)</option>
+              <option value="Non trouvé">Not Found (Non trouvé)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50/80 border-b border-slate-200/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <th class="py-3 px-4">Receipt #</th>
+                <th class="py-3 px-4">Student</th>
+                <th class="py-3 px-4">Transfer Date</th>
+                <th class="py-3 px-4">Amount</th>
+                <th class="py-3 px-4">Ref / Proof Label</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4 text-right">Receipt</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: BANK RECONCILIATION ==================== -->
+    <section id="tab-reconciliation" class="tab-content hidden space-y-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-900">Bank Statement Reconciliation</h2>
+          <p class="text-sm text-slate-500 mt-0.5">Upload a monthly bank statement PDF to automatically extract lines and match them with student payments.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="loadSpecimenBankData()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-sm font-semibold hover:bg-indigo-100 transition-all">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>Load Sample SPECIMEN PDF Data</span>
+          </button>
+          <label class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 shadow-sm cursor-pointer transition-all">
+            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+            <span>Upload Bank PDF</span>
+            <input type="file" id="bank-pdf-input" accept="application/pdf" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Dropzone / File Status Banner -->
+      <div id="pdf-dropzone" class="bg-white border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-2xl p-6 text-center transition-all cursor-pointer">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="file-up" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-sm font-semibold text-slate-900">Drop your Bank Statement PDF here or click "Upload Bank PDF"</h3>
+        <p class="text-xs text-slate-500 mt-1 max-w-lg mx-auto">
+          Supports standard text-based bank PDFs (extracts dates, amounts, references, and transaction labels). Want an instant preview? Click <strong>Load Sample SPECIMEN PDF Data</strong> above.
+        </p>
+        <div id="active-statement-badge" class="hidden mt-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700">
+          <i data-lucide="file-check" class="w-3.5 h-3.5 text-emerald-600"></i>
+          <span id="active-statement-name">No statement loaded</span>
+        </div>
+      </div>
+
+      <!-- Reconciliation Results Workspace -->
+      <div id="reconciliation-workspace" class="hidden space-y-6">
+        <!-- Summary Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-white p-4 rounded-xl border border-slate-200/80">
+            <span class="text-xs text-slate-500 font-medium">Bank Lines Extracted</span>
+            <div id="rec-stat-lines" class="text-xl font-bold text-slate-900 mt-0.5">0</div>
+          </div>
+          <div class="bg-emerald-50/60 p-4 rounded-xl border border-emerald-200/80">
+            <span class="text-xs text-emerald-700 font-medium">Confirmed Matches</span>
+            <div id="rec-stat-confirmed" class="text-xl font-bold text-emerald-700 mt-0.5">0</div>
+          </div>
+          <div class="bg-amber-50/60 p-4 rounded-xl border border-amber-200/80">
+            <span class="text-xs text-amber-700 font-medium">To Verify (Human Check)</span>
+            <div id="rec-stat-verify" class="text-xl font-bold text-amber-700 mt-0.5">0</div>
+          </div>
+          <div class="bg-rose-50/60 p-4 rounded-xl border border-rose-200/80">
+            <span class="text-xs text-rose-700 font-medium">Discrepancy / Not Found</span>
+            <div id="rec-stat-issues" class="text-xl font-bold text-rose-700 mt-0.5">0</div>
+          </div>
+        </div>
+
+        <!-- Student Payments vs Bank Matches Table -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-semibold text-slate-900">Payment Matching & Human Verification</h3>
+              <p class="text-xs text-slate-500">Review proposed bank statement matches. Initials-only or amount differences require manual confirmation.</p>
+            </div>
+            <button onclick="runAutoReconciliation()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition-colors">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Re-run Matching</span>
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50/80 border-b border-slate-200/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <th class="py-3 px-4">Recorded Student Payment</th>
+                  <th class="py-3 px-4">Matched Bank Statement Line</th>
+                  <th class="py-3 px-4">Match Analysis</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4 text-right">Human Verification</th>
+                </tr>
+              </thead>
+              <tbody id="reconciliation-table-body" class="divide-y divide-slate-100 text-sm">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Extracted Raw Bank Statement Lines -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900">Extracted Bank Statement Lines</h3>
+              <p class="text-xs text-slate-500">All credit operations parsed from the uploaded statement.</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50/80 border-b border-slate-200/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <th class="py-2.5 px-4">Line ID</th>
+                  <th class="py-2.5 px-4">Bank Date</th>
+                  <th class="py-2.5 px-4">Bank Label / Description</th>
+                  <th class="py-2.5 px-4">Reference</th>
+                  <th class="py-2.5 px-4">Amount</th>
+                  <th class="py-2.5 px-4">Link Status</th>
+                </tr>
+              </thead>
+              <tbody id="bank-lines-table-body" class="divide-y divide-slate-100 text-xs">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== RECEIPT MODAL ==================== -->
+  <div id="receipt-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between no-print">
+        <div class="flex items-center gap-2">
+          <i data-lucide="receipt" class="w-4 h-4 text-indigo-600"></i>
+          <h3 class="font-semibold text-slate-900 text-sm">Payment Proof Receipt</h3>
+        </div>
+        <button onclick="closeReceiptModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Printable Receipt Body -->
+      <div id="printable-receipt-area" class="p-6 space-y-5 bg-white">
+        <div class="flex items-start justify-between border-b border-slate-200 pb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <div class="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-xs">PE</div>
+              <span class="font-bold text-slate-900 text-base">PayTrack Edu Institute</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Student Accounting & Admissions Office</p>
+          </div>
+          <div class="text-right">
+            <span class="inline-block px-2.5 py-1 rounded-md bg-slate-100 text-slate-800 font-mono text-xs font-bold" id="rec-modal-number">REC-2026-0001</span>
+            <p class="text-[11px] text-slate-400 mt-1" id="rec-modal-logged-at">Logged: 2026-12-01 10:30</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-y-3 gap-x-4 text-xs">
+          <div>
+            <span class="text-slate-400 block">Student Full Name</span>
+            <span class="font-semibold text-slate-900 text-sm" id="rec-modal-student">Student Name</span>
+          </div>
+          <div>
+            <span class="text-slate-400 block">Student ID</span>
+            <span class="font-semibold text-slate-900" id="rec-modal-student-id">STU-000</span>
+          </div>
+          <div>
+            <span class="text-slate-400 block">Declared Amount</span>
+            <span class="font-bold text-indigo-600 text-base" id="rec-modal-amount">4,500.00 MAD</span>
+          </div>
+          <div>
+            <span class="text-slate-400 block">Transfer Date (Proof)</span>
+            <span class="font-semibold text-slate-900" id="rec-modal-transfer-date">2026-11-28</span>
+          </div>
+          <div>
+            <span class="text-slate-400 block">Transaction Reference</span>
+            <span class="font-mono font-medium text-slate-800" id="rec-modal-ref">N/A</span>
+          </div>
+          <div>
+            <span class="text-slate-400 block">Recorded By (Employee)</span>
+            <span class="font-medium text-slate-800" id="rec-modal-employee">Sara Mansouri</span>
+          </div>
+          <div class="col-span-2">
+            <span class="text-slate-400 block">Proof Description / Payer Label</span>
+            <span class="font-medium text-slate-800" id="rec-modal-label">VIR TUITION</span>
+          </div>
+        </div>
+
+        <!-- Mandatory Disclaimer -->
+        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] text-amber-900 leading-relaxed">
+          <strong>IMPORTANT NOTICE:</strong> This receipt strictly confirms that the payment proof/transfer slip presented by the student has been received and recorded by the administrative office. <strong>It does not constitute final bank clearance</strong>, which remains subject to verification against the official monthly bank statement.
+        </div>
+
+        <div class="pt-2 flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-100">
+          <span>Document generated by PayTrack Edu</span>
+          <span>Stamp / Signature</span>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 no-print">
+        <button onclick="closeReceiptModal()" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50">Close</button>
+        <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 flex items-center gap-1.5 shadow-sm">
+          <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+          <span>Print Receipt</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MANUAL LINK MODAL ==================== -->
+  <div id="manual-link-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-semibold text-slate-900 text-sm">Manual Reconciliation Link</h3>
+        <button onclick="closeManualLinkModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs">
+          <span class="text-indigo-600 font-semibold block">Student Payment:</span>
+          <span id="manual-modal-payment-info" class="font-medium text-slate-800"></span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Select Bank Statement Line to Link:</label>
+          <select id="manual-bank-line-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+            <!-- Populated by JS -->
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Resolution Status:</label>
+          <select id="manual-status-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm">
+            <option value="Confirmé">Confirmé (Verified Match)</option>
+            <option value="Écart détecté">Écart détecté (Amount/Date Discrepancy)</option>
+            <option value="Non trouvé">Non trouvé (Unlink / Mark Not Found)</option>
+          </select>
+        </div>
+      </div>
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+        <button onclick="closeManualLinkModal()" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700">Cancel</button>
+        <button onclick="saveManualLink()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">Save Verification</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RESET CONFIRMATION MODAL ==================== -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-xl border border-slate-200 p-6 space-y-4">
+      <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+        <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <h3 class="text-base font-bold text-slate-900">Reset Demo Data?</h3>
+        <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+          This will restore the 5 fictional students, sample payment proofs, and clear any uploaded bank statement states.
+        </p>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+        <button onclick="confirmResetDemoData()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700">Reset Everything</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Configure PDF.js worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // ==================== INITIAL DEMO DATA ====================
+    const DEFAULT_STUDENTS = [
+      { id: 's1', code: 'STU-2026-101', name: 'Karim Benali', program: 'MSc Software Engineering', email: 'k.benali@edu.ma', phone: '+212 6 61 12 34 56' },
+      { id: 's2', code: 'STU-2026-102', name: 'Salma El Idrissi', program: 'Bachelor Business Admin', email: 's.elidrissi@edu.ma', phone: '+212 6 62 23 45 67' },
+      { id: 's3', code: 'STU-2026-103', name: 'Driss Tazi', program: 'MSc Data Science & AI', email: 'd.tazi@edu.ma', phone: '+212 6 63 34 56 78' },
+      { id: 's4', code: 'STU-2026-104', name: 'Nadia Chraibi', program: 'Bachelor Finance & Audit', email: 'n.chraibi@edu.ma', phone: '+212 6 64 45 67 89' },
+      { id: 's5', code: 'STU-2026-105', name: 'Omar Berrada', program: 'MSc Cybersecurity', email: 'o.berrada@edu.ma', phone: '+212 6 65 56 78 90' },
+    ];
+
+    const DEFAULT_PAYMENTS = [
+      {
+        id: 'p1',
+        receiptNumber: 'REC-2026-0001',
+        studentId: 's1',
+        amount: 4500.00,
+        currency: 'MAD',
+        transferDate: '2026-11-24',
+        reference: 'VIR-884120',
+        proofLabel: 'VIR KARIM BENALI FRAIS SCOLARITE',
+        loggedAt: '2026-11-24 10:15',
+        employee: 'Sara Mansouri',
+        status: 'À vérifier',
+        matchedBankLineId: null,
+        matchReason: 'Awaiting bank statement import',
+      },
+      {
+        id: 'p2',
+        receiptNumber: 'REC-2026-0002',
+        studentId: 's2',
+        amount: 3800.00,
+        currency: 'MAD',
+        transferDate: '2026-11-25',
+        reference: 'VIR-992041',
+        proofLabel: 'VIREMENT SALMA EL IDRISSI T1',
+        loggedAt: '2026-11-25 14:20',
+        employee: 'Sara Mansouri',
+        status: 'À vérifier',
+        matchedBankLineId: null,
+        matchReason: 'Awaiting bank statement import',
+      },
+      {
+        id: 'p3',
+        receiptNumber: 'REC-2026-0003',
+        studentId: 's3',
+        amount: 5000.00,
+        currency: 'MAD',
+        transferDate: '2026-11-26',
+        reference: '',
+        proofLabel: 'DRISS TAZI INSCRIPTION',
+        loggedAt: '2026-11-26 09:45',
+        employee: 'Youssef Alami',
+        status: 'À vérifier',
+        matchedBankLineId: null,
+        matchReason: 'Awaiting bank statement import',
+      },
+      {
+        id: 'p4',
+        receiptNumber: 'REC-2026-0004',
+        studentId: 's4',
+        amount: 4200.00,
+        currency: 'MAD',
+        transferDate: '2026-11-27',
+        reference: 'VIR-773109',
+        proofLabel: 'CHRAIBI NADIA TUITION',
+        loggedAt: '2026-11-27 16:05',
+        employee: 'Sara Mansouri',
+        status: 'À vérifier',
+        matchedBankLineId: null,
+        matchReason: 'Awaiting bank statement import',
+      },
+      {
+        id: 'p5',
+        receiptNumber: 'REC-2026-0005',
+        studentId: 's5',
+        amount: 4800.00,
+        currency: 'MAD',
+        transferDate: '2026-11-29',
+        reference: 'VIR-551902',
+        proofLabel: 'OMAR BERRADA SEMESTRE 1',
+        loggedAt: '2026-11-29 11:10',
+        employee: 'Youssef Alami',
+        status: 'À vérifier',
+        matchedBankLineId: null,
+        matchReason: 'Awaiting bank statement import',
+      },
+    ];
+
+    // Fictional SPECIMEN Bank Statement Lines (designed to demonstrate exact match, fuzzy abbreviation, initial-only warning, amount discrepancy, and missing transaction)
+    const SPECIMEN_BANK_LINES = [
+      {
+        id: 'b1',
+        date: '2026-11-25',
+        label: 'VIR RECU BENALI KARIM REF VIR-884120',
+        reference: 'VIR-884120',
+        amount: 4500.00,
+        currency: 'MAD',
+      },
+      {
+        id: 'b2',
+        date: '2026-11-26',
+        label: 'VIR SEPA S. EL IDRISSI SCOLARITE',
+        reference: 'VIR-992041',
+        amount: 3800.00,
+        currency: 'MAD',
+      },
+      {
+        id: 'b3',
+        date: '2026-11-27',
+        label: 'VIREMENT CLIENT D. TAZI',
+        reference: '',
+        amount: 5000.00,
+        currency: 'MAD',
+      },
+      {
+        id: 'b4',
+        date: '2026-11-28',
+        label: 'VIR NADIA CHRAIBI REF VIR-773109',
+        reference: 'VIR-773109',
+        amount: 4000.00, // Deliberate 200 MAD discrepancy!
+        currency: 'MAD',
+      },
+      {
+        id: 'b5',
+        date: '2026-11-28',
+        label: 'VIR RECU M. HASSAN ALAOUI',
+        reference: 'VIR-112233',
+        amount: 3500.00,
+        currency: 'MAD',
+      },
+    ];
+
+    // ==================== APPLICATION STATE ====================
+    let state = {
+      students: [],
+      payments: [],
+      bankStatementName: '',
+      bankLines: [],
+    };
+
+    let currentManualPaymentId = null;
+
+    // ==================== STORAGE HELPERS ====================
+    function loadState() {
+      try {
+        const saved = localStorage.getItem('paytrack_edu_state_v1');
+        if (saved) {
+          state = JSON.parse(saved);
+        } else {
+          state.students = JSON.parse(JSON.stringify(DEFAULT_STUDENTS));
+          state.payments = JSON.parse(JSON.stringify(DEFAULT_PAYMENTS));
+          state.bankStatementName = '';
+          state.bankLines = [];
+          saveState();
+        }
+      } catch (e) {
+        console.error('Failed to load state:', e);
+        state.students = JSON.parse(JSON.stringify(DEFAULT_STUDENTS));
+        state.payments = JSON.parse(JSON.stringify(DEFAULT_PAYMENTS));
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem('paytrack_edu_state_v1', JSON.stringify(state));
+      } catch (e) {
+        console.error('Failed to save state:', e);
+      }
+    }
+
+    // ==================== TOAST NOTIFICATIONS ====================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-slate-900 text-white border-slate-800',
+        warning: 'bg-amber-600 text-white border-amber-700',
+        error: 'bg-rose-600 text-white border-rose-700',
+      };
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs font-medium transition-all transform translate-y-2 opacity-0 ${colors[type] || colors.success}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 250);
+      }, 3200);
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach((sec) => sec.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabId}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        if (btn.dataset.tab === tabId) {
+          btn.classList.add('bg-indigo-50', 'text-indigo-700');
+          btn.classList.remove('text-slate-600', 'hover:bg-slate-50', 'hover:text-slate-900');
+        } else {
+          btn.classList.remove('bg-indigo-50', 'text-indigo-700');
+          btn.classList.add('text-slate-600', 'hover:bg-slate-50', 'hover:text-slate-900');
+        }
+      });
+
+      // Close mobile nav if open
+      const navMenu = document.getElementById('nav-menu');
+      if (window.innerWidth < 768 && !navMenu.classList.contains('hidden')) {
+        navMenu.classList.add('hidden');
+      }
+
+      renderAll();
+    }
+
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+      document.getElementById('nav-menu').classList.toggle('hidden');
+    });
+
+    // ==================== UTILITY FUNCTIONS ====================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function formatAmount(amount, currency = 'MAD') {
+      return `${Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+    }
+
+    function getStudentById(id) {
+      return state.students.find((s) => s.id === id) || { name: 'Unknown Student', code: 'N/A', program: '' };
+    }
+
+    function getStatusBadge(status) {
+      switch (status) {
+        case 'Confirmé':
+          return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Confirmé</span>`;
+        case 'À vérifier':
+          return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/80"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>À vérifier</span>`;
+        case 'Écart détecté':
+          return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-50 text-orange-700 border border-orange-200/80"><span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>Écart détecté</span>`;
+        case 'Non trouvé':
+          return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Non trouvé</span>`;
+        default:
+          return `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">${escapeHtml(status)}</span>`;
+      }
+    }
+
+    function generateNextReceiptNumber() {
+      const year = new Date().getFullYear();
+      const nextNum = state.payments.length + 1;
+      return `REC-${year}-${String(nextNum).padStart(4, '0')}`;
+    }
+
+    // ==================== STUDENT MANAGEMENT ====================
+    document.getElementById('add-student-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('stu-name').value.trim();
+      const code = document.getElementById('stu-code').value.trim();
+      const program = document.getElementById('stu-program').value.trim();
+      const email = document.getElementById('stu-email').value.trim();
+      const phone = document.getElementById('stu-phone').value.trim();
+
+      if (!name || !code) return;
+
+      const newStudent = {
+        id: 's_' + Date.now(),
+        name,
+        code,
+        program: program || 'General Program',
+        email,
+        phone,
+      };
+
+      state.students.unshift(newStudent);
+      saveState();
+      e.target.reset();
+      showToast(`Student "${name}" registered successfully.`);
+      renderAll();
+    });
+
+    document.getElementById('student-search').addEventListener('input', () => renderStudents());
+
+    function startPaymentForStudent(studentId) {
+      switchTab('new-payment');
+      const select = document.getElementById('pay-student-id');
+      select.value = studentId;
+      const stu = getStudentById(studentId);
+      document.getElementById('pay-label').value = `VIR ${stu.name.toUpperCase()} TUITION`;
+    }
+
+    // ==================== RECORD PAYMENT ====================
+    let isQuickStudentMode = false;
+    document.getElementById('toggle-quick-student').addEventListener('click', () => {
+      isQuickStudentMode = !isQuickStudentMode;
+      const quickFields = document.getElementById('quick-student-fields');
+      const selectWrap = document.getElementById('existing-student-select-wrap');
+      const btn = document.getElementById('toggle-quick-student');
+
+      if (isQuickStudentMode) {
+        quickFields.classList.remove('hidden');
+        selectWrap.classList.add('hidden');
+        btn.innerHTML = `<i data-lucide="users" class="w-3.5 h-3.5"></i><span>Select Existing Student</span>`;
+      } else {
+        quickFields.classList.add('hidden');
+        selectWrap.classList.remove('hidden');
+        btn.innerHTML = `<i data-lucide="user-plus" class="w-3.5 h-3.5"></i><span>+ New Student</span>`;
+      }
+      lucide.createIcons();
+    });
+
+    document.getElementById('record-payment-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      let studentId = document.getElementById('pay-student-id').value;
+
+      if (isQuickStudentMode) {
+        const qName = document.getElementById('quick-stu-name').value.trim();
+        const qCode = document.getElementById('quick-stu-code').value.trim();
+        const qProg = document.getElementById('quick-stu-program').value.trim();
+
+        if (!qName || !qCode) {
+          showToast('Please provide both Student Name and Student ID.', 'warning');
+          return;
+        }
+
+        const newStu = {
+          id: 's_' + Date.now(),
+          name: qName,
+          code: qCode,
+          program: qProg || 'General Program',
+          email: '',
+          phone: '',
+        };
+        state.students.unshift(newStu);
+        studentId = newStu.id;
+
+        // Reset quick student toggle
+        isQuickStudentMode = false;
+        document.getElementById('quick-student-fields').classList.add('hidden');
+        document.getElementById('existing-student-select-wrap').classList.remove('hidden');
+      }
+
+      const amount = parseFloat(document.getElementById('pay-amount').value);
+      const currency = document.getElementById('pay-currency').value;
+      const transferDate = document.getElementById('pay-date').value;
+      const reference = document.getElementById('pay-ref').value.trim();
+      const proofLabel = document.getElementById('pay-label').value.trim();
+      const employee = document.getElementById('pay-employee').value.trim();
+
+      if (!studentId || isNaN(amount) || amount <= 0 || !transferDate || !proofLabel) {
+        showToast('Please fill in all required payment fields.', 'warning');
+        return;
+      }
+
+      const now = new Date();
+      const loggedAt = `${now.toISOString().split('T')[0]} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      const newPayment = {
+        id: 'p_' + Date.now(),
+        receiptNumber: generateNextReceiptNumber(),
+        studentId,
+        amount,
+        currency,
+        transferDate,
+        reference,
+        proofLabel,
+        loggedAt,
+        employee: employee || 'Admin Staff',
+        status: 'À vérifier',
+        matchedBankLineId: null,
+        matchReason: state.bankLines.length ? 'Pending re-match' : 'Awaiting bank statement import',
+      };
+
+      state.payments.unshift(newPayment);
+
+      // If bank lines are already loaded, run matching automatically
+      if (state.bankLines.length > 0) {
+        runAutoReconciliation(false);
+      }
+
+      saveState();
+      e.target.reset();
+      document.getElementById('pay-date').value = new Date().toISOString().split('T')[0];
+      renderAll();
+      showToast(`Payment recorded! Receipt ${newPayment.receiptNumber} generated.`);
+      openReceiptModal(newPayment.id);
+    });
+
+    // ==================== RECEIPT MODAL ====================
+    function openReceiptModal(paymentId) {
+      const payment = state.payments.find((p) => p.id === paymentId);
+      if (!payment) return;
+      const student = getStudentById(payment.studentId);
+
+      document.getElementById('rec-modal-number').textContent = payment.receiptNumber;
+      document.getElementById('rec-modal-logged-at').textContent = `Logged: ${payment.loggedAt}`;
+      document.getElementById('rec-modal-student').textContent = student.name;
+      document.getElementById('rec-modal-student-id').textContent = student.code;
+      document.getElementById('rec-modal-amount').textContent = formatAmount(payment.amount, payment.currency);
+      document.getElementById('rec-modal-transfer-date').textContent = payment.transferDate;
+      document.getElementById('rec-modal-ref').textContent = payment.reference || 'Not provided';
+      document.getElementById('rec-modal-employee').textContent = payment.employee;
+      document.getElementById('rec-modal-label').textContent = payment.proofLabel;
+
+      document.getElementById('receipt-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeReceiptModal() {
+      document.getElementById('receipt-modal').classList.add('hidden');
+    }
+
+    // ==================== BANK PDF UPLOAD & PARSING ====================
+    const pdfInput = document.getElementById('bank-pdf-input');
+    const dropzone = document.getElementById('pdf-dropzone');
+
+    dropzone.addEventListener('click', () => pdfInput.click());
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('border-indigo-500', 'bg-indigo-50/40');
+    });
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+    });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handlePdfFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    pdfInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handlePdfFile(e.target.files[0]);
+      }
+    });
+
+    async function handlePdfFile(file) {
+      if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+        showToast('Please upload a valid PDF file.', 'error');
+        return;
+      }
+
+      showToast(`Reading "${file.name}"...`);
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let fullTextLines = [];
+
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+          const page = await pdf.getPage(pageNum);
+          const textContent = await page.getTextContent();
+
+          // Group text items by vertical Y coordinate to reconstruct table rows
+          const rowsMap = {};
+          textContent.items.forEach((item) => {
+            const y = Math.round(item.transform[5] / 4) * 4;
+            if (!rowsMap[y]) rowsMap[y] = [];
+            rowsMap[y].push({ x: item.transform[4], str: item.str });
+          });
+
+          const sortedYs = Object.keys(rowsMap).sort((a, b) => b - a);
+          sortedYs.forEach((y) => {
+            const lineText = rowsMap[y]
+              .sort((a, b) => a.x - b.x)
+              .map((i) => i.str)
+              .join(' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+            if (lineText) fullTextLines.push(lineText);
+          });
+        }
+
+        const parsedLines = parseBankStatementLines(fullTextLines);
+
+        if (parsedLines.length === 0) {
+          showToast('No structured transactions found in PDF. Try loading the SPECIMEN statement or check PDF text format.', 'warning');
+          return;
+        }
+
+        state.bankStatementName = file.name;
+        state.bankLines = parsedLines;
+        runAutoReconciliation(true);
+      } catch (err) {
+        console.error('PDF parsing error:', err);
+        showToast('Could not parse PDF file. Ensure it contains selectable text.', 'error');
+      }
+    }
+
+    function parseBankStatementLines(lines) {
+      const transactions = [];
+      // Matches dates like 2026-11-25, 25/11/2026, 25-11-2026, 25/11/26
+      const dateRegex = /(\b\d{4}[-/]\d{2}[-/]\d{2}\b|\b\d{2}[-/]\d{2}[-/]\d{2,4}\b)/;
+      // Matches monetary amounts like 4,500.00 or 4500.00 or 4 500,00
+      const amountRegex = /(\d{1,3}(?:[\s,]\d{3})*(?:[.,]\d{2}))/g;
+      const refRegex = /\b(VIR[-_]?\w+|REF[-_:]?\w+|TXN[-_]?\w+)\b/i;
+
+      lines.forEach((line, idx) => {
+        const dateMatch = line.match(dateRegex);
+        const amountMatches = line.match(amountRegex);
+
+        if (dateMatch && amountMatches && amountMatches.length > 0) {
+          const rawDate = normalizeDateString(dateMatch[1]);
+          // Take the last numeric amount on the line (usually credit/amount column)
+          const rawAmountStr = amountMatches[amountMatches.length - 1]
+            .replace(/\s/g, '')
+            .replace(/,(\d{2})$/, '.$1')
+            .replace(/,/g, '');
+          const amount = parseFloat(rawAmountStr);
+
+          if (!isNaN(amount) && amount > 0) {
+            const refMatch = line.match(refRegex);
+            const cleanLabel = line
+              .replace(dateMatch[0], '')
+              .replace(amountMatches[amountMatches.length - 1], '')
+              .replace(/\b(MAD|EUR|USD)\b/gi, '')
+              .replace(/\s+/g, ' ')
+              .trim();
+
+            transactions.push({
+              id: `b_pdf_${idx + 1}`,
+              date: rawDate,
+              label: cleanLabel || 'Bank Transfer Operation',
+              reference: refMatch ? refMatch[1].toUpperCase() : '',
+              amount,
+              currency: line.includes('EUR') ? 'EUR' : line.includes('USD') ? 'USD' : 'MAD',
+            });
+          }
+        }
+      });
+
+      return transactions;
+    }
+
+    function normalizeDateString(dateStr) {
+      // Convert DD/MM/YYYY or DD-MM-YYYY to YYYY-MM-DD
+      if (/^\d{2}[-/]\d{2}[-/]\d{4}$/.test(dateStr)) {
+        const parts = dateStr.split(/[-/]/);
+        return `${parts[2]}-${parts[1]}-${parts[0]}`;
+      }
+      if (/^\d{2}[-/]\d{2}[-/]\d{2}$/.test(dateStr)) {
+        const parts = dateStr.split(/[-/]/);
+        return `20${parts[2]}-${parts[1]}-${parts[0]}`;
+      }
+      return dateStr.replace(/\//g, '-');
+    }
+
+    function loadSpecimenBankData() {
+      state.bankStatementName = 'SPECIMEN_BANK_STATEMENT_NOV_2026.pdf (FICTIVE TEST DATA)';
+      state.bankLines = JSON.parse(JSON.stringify(SPECIMEN_BANK_LINES));
+      runAutoReconciliation(true);
+    }
+
+    // ==================== RECONCILIATION MATCHING ENGINE ====================
+    function normalizeText(str) {
+      return (str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function daysBetween(date1Str, date2Str) {
+      const d1 = new Date(date1Str);
+      const d2 = new Date(date2Str);
+      if (isNaN(d1) || isNaN(d2)) return 999;
+      return Math.round(Math.abs(d1 - d2) / (1000 * 60 * 60 * 24));
+    }
+
+    function evaluateNameMatch(studentName, proofLabel, bankLabel) {
+      const bankNorm = normalizeText(bankLabel);
+      const studentTokens = normalizeText(studentName).split(' ').filter((t) => t.length > 0);
+      const proofTokens = normalizeText(proofLabel)
+        .split(' ')
+        .filter((t) => t.length > 2 && !['vir', 'virement', 'tuition', 'scolarite', 'frais', 'semestre'].includes(t));
+
+      // Check if bank label uses single initial (e.g., "D. TAZI")
+      const hasSingleInitialPattern = /\b[a-z]\.\s*[a-z]{2,}/i.test(bankLabel);
+
+      let matchedFullTokens = 0;
+      studentTokens.forEach((tok) => {
+        if (tok.length > 1 && bankNorm.includes(tok)) {
+          matchedFullTokens++;
+        }
+      });
+
+      let matchedProofTokens = 0;
+      proofTokens.forEach((tok) => {
+        if (bankNorm.includes(tok)) matchedProofTokens++;
+      });
+
+      const fullRatio = studentTokens.length > 0 ? matchedFullTokens / studentTokens.length : 0;
+
+      if (fullRatio >= 1 && !hasSingleInitialPattern) {
+        return { score: 40, quality: 'exact', note: 'Full student name matched' };
+      }
+      if (hasSingleInitialPattern && matchedFullTokens >= 1) {
+        return { score: 25, quality: 'initial', note: 'Initial + last name detected (requires human check)' };
+      }
+      if (matchedFullTokens >= 1 || matchedProofTokens >= 1) {
+        return { score: 25, quality: 'partial', note: 'Partial name/label match' };
+      }
+      return { score: 0, quality: 'none', note: 'Name mismatch' };
+    }
+
+    function runAutoReconciliation(notify = true) {
+      if (!state.bankLines || state.bankLines.length === 0) {
+        showToast('Please upload a bank PDF or load the SPECIMEN statement first.', 'warning');
+        return;
+      }
+
+      const usedBankLineIds = new Set();
+
+      state.payments.forEach((payment) => {
+        const student = getStudentById(payment.studentId);
+        let bestCandidate = null;
+        let bestScore = -1;
+
+        state.bankLines.forEach((bLine) => {
+          if (usedBankLineIds.has(bLine.id)) return;
+
+          let score = 0;
+          const reasons = [];
+
+          // 1. Reference comparison
+          const refMatch =
+            payment.reference &&
+            bLine.reference &&
+            normalizeText(payment.reference) === normalizeText(bLine.reference);
+          if (refMatch) {
+            score += 45;
+            reasons.push(`Ref matched (${bLine.reference})`);
+          }
+
+          // 2. Name / Label comparison
+          const nameEval = evaluateNameMatch(student.name, payment.proofLabel, bLine.label);
+          score += nameEval.score;
+          if (nameEval.score > 0) reasons.push(nameEval.note);
+
+          // 3. Amount comparison
+          const amountDiff = Math.abs(Number(payment.amount) - Number(bLine.amount));
+          const exactAmount = amountDiff < 0.01;
+          if (exactAmount) {
+            score += 35;
+            reasons.push('Exact amount');
+          } else if (amountDiff <= Number(payment.amount) * 0.25 && (refMatch || nameEval.score >= 25)) {
+            score += 15;
+            reasons.push(`Amount differs by ${formatAmount(amountDiff, payment.currency)}`);
+          }
+
+          // 4. Date proximity (bank clearing delay up to 5 days)
+          const dayDiff = daysBetween(payment.transferDate, bLine.date);
+          if (dayDiff === 0) {
+            score += 15;
+            reasons.push('Same date');
+          } else if (dayDiff <= 5) {
+            score += 10;
+            reasons.push(`Date +${dayDiff}d bank delay`);
+          }
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestCandidate = {
+              bLine,
+              score,
+              exactAmount,
+              amountDiff,
+              refMatch,
+              nameEval,
+              dayDiff,
+              reasons,
+            };
+          }
+        });
+
+        // Decide status based on rule thresholds (Never auto-confirm single initial or amount discrepancy!)
+        if (bestCandidate && bestCandidate.score >= 45) {
+          usedBankLineIds.add(bestCandidate.bLine.id);
+          payment.matchedBankLineId = bestCandidate.bLine.id;
+
+          if (!bestCandidate.exactAmount) {
+            payment.status = 'Écart détecté';
+            payment.matchReason = `Discrepancy: Expected ${formatAmount(payment.amount, payment.currency)}, bank shows ${formatAmount(bestCandidate.bLine.amount, bestCandidate.bLine.currency)}.`;
+          } else if (bestCandidate.nameEval.quality === 'initial') {
+            payment.status = 'À vérifier';
+            payment.matchReason = `Initial-only match ("${bestCandidate.bLine.label}") — requires human verification.`;
+          } else if (bestCandidate.refMatch && bestCandidate.exactAmount && bestCandidate.dayDiff <= 5) {
+            payment.status = 'Confirmé';
+            payment.matchReason = bestCandidate.reasons.join(' • ');
+          } else {
+            payment.status = 'À vérifier';
+            payment.matchReason = `Proposed match (${bestCandidate.reasons.join(', ')}) — verify details.`;
+          }
+        } else {
+          payment.matchedBankLineId = null;
+          payment.status = 'Non trouvé';
+          payment.matchReason = 'No matching operation found in imported statement.';
+        }
+      });
+
+      saveState();
+      renderAll();
+      if (notify) {
+        showToast('Reconciliation analysis completed.');
+      }
+    }
+
+    // Human Verification Actions
+    function confirmMatch(paymentId) {
+      const payment = state.payments.find((p) => p.id === paymentId);
+      if (!payment) return;
+      payment.status = 'Confirmé';
+      payment.matchReason = 'Manually verified and confirmed by staff.';
+      saveState();
+      renderAll();
+      showToast(`Payment ${payment.receiptNumber} marked as Confirmé.`);
+    }
+
+    function openManualLinkModal(paymentId) {
+      const payment = state.payments.find((p) => p.id === paymentId);
+      if (!payment) return;
+      currentManualPaymentId = paymentId;
+      const student = getStudentById(payment.studentId);
+
+      document.getElementById('manual-modal-payment-info').textContent =
+        `${payment.receiptNumber} — ${student.name} (${formatAmount(payment.amount, payment.currency)} on ${payment.transferDate})`;
+
+      const select = document.getElementById('manual-bank-line-select');
+      select.innerHTML = `<option value="">-- No Bank Line (Unlink) --</option>`;
+      state.bankLines.forEach((b) => {
+        const selected = b.id === payment.matchedBankLineId ? 'selected' : '';
+        select.innerHTML += `<option value="${b.id}" ${selected}>[${b.date}] ${escapeHtml(b.label)} — ${formatAmount(b.amount, b.currency)}</option>`;
+      });
+
+      document.getElementById('manual-status-select').value =
+        payment.status === 'Non trouvé' ? 'Confirmé' : payment.status;
+
+      document.getElementById('manual-link-modal').classList.remove('hidden');
+    }
+
+    function closeManualLinkModal() {
+      document.getElementById('manual-link-modal').classList.add('hidden');
+      currentManualPaymentId = null;
+    }
+
+    function saveManualLink() {
+      if (!currentManualPaymentId) return;
+      const payment = state.payments.find((p) => p.id === currentManualPaymentId);
+      if (!payment) return;
+
+      const selectedBankId = document.getElementById('manual-bank-line-select').value;
+      const selectedStatus = document.getElementById('manual-status-select').value;
+
+      payment.matchedBankLineId = selectedBankId || null;
+      payment.status = selectedBankId ? selectedStatus : 'Non trouvé';
+      payment.matchReason = selectedBankId
+        ? `Manually linked & set to ${selectedStatus} by staff.`
+        : 'Unlinked by staff — not found in bank statement.';
+
+      saveState();
+      closeManualLinkModal();
+      renderAll();
+      showToast('Reconciliation updated.');
+    }
+
+    // ==================== RESET DEMO MODAL ====================
+    function openResetModal() {
+      document.getElementById('reset-modal').classList.remove('hidden');
+    }
+    function closeResetModal() {
+      document.getElementById('reset-modal').classList.add('hidden');
+    }
+    function confirmResetDemoData() {
+      localStorage.removeItem('paytrack_edu_state_v1');
+      loadState();
+      closeResetModal();
+      renderAll();
+      showToast('Demo data restored to initial state.');
+    }
+
+    // ==================== RENDERING FUNCTIONS ====================
+    function renderDashboard() {
+      document.getElementById('kpi-students').textContent = state.students.length;
+      document.getElementById('kpi-payments').textContent = state.payments.length;
+
+      const totalMad = state.payments.reduce((acc, p) => acc + Number(p.amount), 0);
+      document.getElementById('kpi-total-amount').textContent = `${totalMad.toLocaleString('en-US', { minimumFractionDigits: 2 })} MAD total`;
+
+      const confirmedCount = state.payments.filter((p) => p.status === 'Confirmé').length;
+      const verifyCount = state.payments.filter((p) => p.status === 'À vérifier').length;
+      const issueCount = state.payments.filter((p) => p.status === 'Écart détecté' || p.status === 'Non trouvé').length;
+
+      document.getElementById('kpi-confirmed').textContent = confirmedCount;
+      document.getElementById('kpi-verify').textContent = verifyCount;
+      document.getElementById('kpi-issues').textContent = issueCount;
+
+      const tbody = document.getElementById('dashboard-recent-table');
+      if (state.payments.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">No payments recorded yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = state.payments
+        .slice(0, 5)
+        .map((p) => {
+          const stu = getStudentById(p.studentId);
+          return `
+            <tr class="hover:bg-slate-50/80 transition-colors">
+              <td class="py-3.5 px-4 font-mono text-xs font-semibold text-slate-800">${escapeHtml(p.receiptNumber)}</td>
+              <td class="py-3.5 px-4">
+                <div class="font-medium text-slate-900">${escapeHtml(stu.name)}</div>
+                <div class="text-xs text-slate-400">${escapeHtml(stu.code)}</div>
+              </td>
+              <td class="py-3.5 px-4 font-semibold text-slate-900">${formatAmount(p.amount, p.currency)}</td>
+              <td class="py-3.5 px-4 text-slate-600">${escapeHtml(p.transferDate)}</td>
+              <td class="py-3.5 px-4">${getStatusBadge(p.status)}</td>
+              <td class="py-3.5 px-4 text-right">
+                <button onclick="openReceiptModal('${p.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                  <i data-lucide="receipt" class="w-3.5 h-3.5 text-indigo-600"></i>
+                  <span>Receipt</span>
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function renderStudents() {
+      const query = (document.getElementById('student-search').value || '').toLowerCase().trim();
+      const filtered = state.students.filter(
+        (s) =>
+          s.name.toLowerCase().includes(query) ||
+          s.code.toLowerCase().includes(query) ||
+          s.program.toLowerCase().includes(query)
+      );
+
+      const tbody = document.getElementById('students-table-body');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400 text-sm">No matching students found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map(
+          (s) => `
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="py-3.5 px-4 font-semibold text-slate-900">${escapeHtml(s.name)}</td>
+            <td class="py-3.5 px-4 font-mono text-xs text-slate-600">${escapeHtml(s.code)}</td>
+            <td class="py-3.5 px-4 text-slate-600">${escapeHtml(s.program)}</td>
+            <td class="py-3.5 px-4 text-xs text-slate-500">
+              <div>${escapeHtml(s.email || '—')}</div>
+              <div>${escapeHtml(s.phone || '')}</div>
+            </td>
+            <td class="py-3.5 px-4 text-right">
+              <button onclick="startPaymentForStudent('${s.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold transition-colors">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                <span>Add Payment</span>
+              </button>
+            </td>
+          </tr>
+        `
+        )
+        .join('');
+
+      // Populate payment form student dropdown
+      const select = document.getElementById('pay-student-id');
+      const currentVal = select.value;
+      select.innerHTML = state.students
+        .map((s) => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.code)}) — ${escapeHtml(s.program)}</option>`)
+        .join('');
+      if (currentVal && state.students.some((s) => s.id === currentVal)) {
+        select.value = currentVal;
+      }
+    }
+
+    function renderHistory() {
+      const query = (document.getElementById('history-search').value || '').toLowerCase().trim();
+      const statusFilter = document.getElementById('history-status-filter').value;
+
+      const filtered = state.payments.filter((p) => {
+        const stu = getStudentById(p.studentId);
+        const matchesQuery =
+          p.receiptNumber.toLowerCase().includes(query) ||
+          stu.name.toLowerCase().includes(query) ||
+          stu.code.toLowerCase().includes(query) ||
+          (p.reference && p.reference.toLowerCase().includes(query)) ||
+          p.proofLabel.toLowerCase().includes(query);
+
+        const matchesStatus = statusFilter === 'ALL' || p.status === statusFilter;
+        return matchesQuery && matchesStatus;
+      });
+
+      const tbody = document.getElementById('history-table-body');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-sm">No payment records match your filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((p) => {
+          const stu = getStudentById(p.studentId);
+          return `
+            <tr class="hover:bg-slate-50/80 transition-colors">
+              <td class="py-3.5 px-4 font-mono text-xs font-semibold text-slate-800">${escapeHtml(p.receiptNumber)}</td>
+              <td class="py-3.5 px-4">
+                <div class="font-medium text-slate-900">${escapeHtml(stu.name)}</div>
+                <div class="text-xs text-slate-400">${escapeHtml(stu.code)}</div>
+              </td>
+              <td class="py-3.5 px-4 text-slate-600">${escapeHtml(p.transferDate)}</td>
+              <td class="py-3.5 px-4 font-semibold text-slate-900">${formatAmount(p.amount, p.currency)}</td>
+              <td class="py-3.5 px-4 text-xs">
+                <div class="font-medium text-slate-700">${escapeHtml(p.proofLabel)}</div>
+                <div class="text-slate-400 font-mono">${escapeHtml(p.reference || 'No ref')}</div>
+              </td>
+              <td class="py-3.5 px-4">${getStatusBadge(p.status)}</td>
+              <td class="py-3.5 px-4 text-right">
+                <button onclick="openReceiptModal('${p.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                  <i data-lucide="printer" class="w-3.5 h-3.5 text-indigo-600"></i>
+                  <span>View / Print</span>
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    document.getElementById('history-search').addEventListener('input', () => renderHistory());
+    document.getElementById('history-status-filter').addEventListener('change', () => renderHistory());
+
+    function renderReconciliation() {
+      const workspace = document.getElementById('reconciliation-workspace');
+      const badge = document.getElementById('active-statement-badge');
+      const badgeText = document.getElementById('active-statement-name');
+
+      if (!state.bankLines || state.bankLines.length === 0) {
+        workspace.classList.add('hidden');
+        badge.classList.add('hidden');
+        return;
+      }
+
+      workspace.classList.remove('hidden');
+      badge.classList.remove('hidden');
+      badgeText.textContent = `${state.bankStatementName} (${state.bankLines.length} lines)`;
+
+      document.getElementById('rec-stat-lines').textContent = state.bankLines.length;
+      document.getElementById('rec-stat-confirmed').textContent = state.payments.filter((p) => p.status === 'Confirmé').length;
+      document.getElementById('rec-stat-verify').textContent = state.payments.filter((p) => p.status === 'À vérifier').length;
+      document.getElementById('rec-stat-issues').textContent = state.payments.filter(
+        (p) => p.status === 'Écart détecté' || p.status === 'Non trouvé'
+      ).length;
+
+      // Render Matching Table
+      const recBody = document.getElementById('reconciliation-table-body');
+      recBody.innerHTML = state.payments
+        .map((p) => {
+          const stu = getStudentById(p.studentId);
+          const matchedBank = state.bankLines.find((b) => b.id === p.matchedBankLineId);
+
+          const bankCellHtml = matchedBank
+            ? `
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-0.5">
+                <div class="font-semibold text-slate-900">${escapeHtml(matchedBank.label)}</div>
+                <div class="text-slate-500 flex flex-wrap gap-x-3">
+                  <span>Date: <strong>${escapeHtml(matchedBank.date)}</strong></span>
+                  <span>Amount: <strong>${formatAmount(matchedBank.amount, matchedBank.currency)}</strong></span>
+                  ${matchedBank.reference ? `<span class="font-mono">Ref: ${escapeHtml(matchedBank.reference)}</span>` : ''}
+                </div>
+              </div>
+            `
+            : `<span class="text-xs italic text-slate-400">No bank transaction linked</span>`;
+
+          return `
+            <tr class="hover:bg-slate-50/70 transition-colors">
+              <td class="py-4 px-4 align-top">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-[11px] font-bold text-indigo-600">${escapeHtml(p.receiptNumber)}</span>
+                  <span class="font-semibold text-slate-900">${escapeHtml(stu.name)}</span>
+                </div>
+                <div class="text-xs text-slate-600 mt-0.5">
+                  <strong>${formatAmount(p.amount, p.currency)}</strong> • Transfer: ${escapeHtml(p.transferDate)}
+                </div>
+                <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(p.proofLabel)}</div>
+              </td>
+              <td class="py-4 px-4 align-top">${bankCellHtml}</td>
+              <td class="py-4 px-4 align-top text-xs text-slate-600 max-w-xs">${escapeHtml(p.matchReason || '')}</td>
+              <td class="py-4 px-4 align-top">${getStatusBadge(p.status)}</td>
+              <td class="py-4 px-4 align-top text-right space-x-1.5 whitespace-nowrap">
+                ${
+                  matchedBank && p.status !== 'Confirmé'
+                    ? `<button onclick="confirmMatch('${p.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 shadow-xs">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                        <span>Confirm</span>
+                      </button>`
+                    : ''
+                }
+                <button onclick="openManualLinkModal('${p.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50">
+                  <i data-lucide="link" class="w-3.5 h-3.5 text-indigo-600"></i>
+                  <span>${matchedBank ? 'Adjust' : 'Link'}</span>
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      // Render Raw Bank Statement Lines
+      const linkedIds = new Set(state.payments.map((p) => p.matchedBankLineId).filter(Boolean));
+      const linesBody = document.getElementById('bank-lines-table-body');
+      linesBody.innerHTML = state.bankLines
+        .map((b) => {
+          const isLinked = linkedIds.has(b.id);
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-4 font-mono text-slate-500">${escapeHtml(b.id)}</td>
+              <td class="py-2.5 px-4 font-medium text-slate-800">${escapeHtml(b.date)}</td>
+              <td class="py-2.5 px-4 text-slate-700">${escapeHtml(b.label)}</td>
+              <td class="py-2.5 px-4 font-mono text-slate-500">${escapeHtml(b.reference || '—')}</td>
+              <td class="py-2.5 px-4 font-semibold text-slate-900">${formatAmount(b.amount, b.currency)}</td>
+              <td class="py-2.5 px-4">
+                ${
+                  isLinked
+                    ? `<span class="inline-flex items-center gap-1 text-emerald-700 font-semibold"><i data-lucide="check-circle" class="w-3.5 h-3.5"></i> Linked</span>`
+                    : `<span class="text-slate-400">Unmatched</span>`
+                }
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function renderAll() {
+      // Update sidebar badges
+      document.getElementById('nav-student-count').textContent = state.students.length;
+      document.getElementById('nav-payment-count').textContent = state.payments.length;
+
+      const toVerifyCount = state.payments.filter(
+        (p) => p.status === 'À vérifier' || p.status === 'Écart détecté'
+      ).length;
+      const verifyBadge = document.getElementById('nav-verify-badge');
+      if (toVerifyCount > 0) {
+        verifyBadge.textContent = toVerifyCount;
+        verifyBadge.classList.remove('hidden');
+      } else {
+        verifyBadge.classList.add('hidden');
+      }
+
+      renderDashboard();
+      renderStudents();
+      renderHistory();
+      renderReconciliation();
+      lucide.createIcons();
+    }
+
+    // ==================== INITIALIZATION ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      // Default transfer date input to today
+      const dateInput = document.getElementById('pay-date');
+      if (dateInput) {
+        dateInput.value = new Date().toISOString().split('T')[0];
+      }
+      renderAll();
+    });
+  </script>
+</body>
+</html>
