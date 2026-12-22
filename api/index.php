@@ -137,6 +137,10 @@ $modules = [
             [
                 "title" => "Atelier 2 - Jeu pierre, papier, ciseaux",
                 "file" => "docs/js2.pdf"
+            ],
+            [
+                "title" => "Atelier 1 - Présentation de React",
+                "file" => "https://reactapp-1659f8.gitlab.io/"
             ]
         ]
     ],
