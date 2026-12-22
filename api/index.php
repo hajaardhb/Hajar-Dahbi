@@ -139,6 +139,10 @@ $modules = [
                 "file" => "docs/js2.pdf"
             ],
             [
+                "title" => "Atelier 3 - AL-QUR’ĀN AL-KARĪM",
+                "file" => "docs/js3.pdf"
+            ],
+            [
                 "title" => "Atelier 1 - Présentation de React",
                 "file" => "https://reactapp-1659f8.gitlab.io/"
             ]
