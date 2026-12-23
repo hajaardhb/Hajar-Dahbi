@@ -145,6 +145,10 @@ $modules = [
             [
                 "title" => "Atelier 1 - Présentation de React",
                 "file" => "https://reactapp-1659f8.gitlab.io/"
+            ],
+            [
+                "title" => "Atelier 2 - Les Props",
+                "file" => "https://atelier2-eac285.gitlab.io/"
             ]
         ]
     ],
