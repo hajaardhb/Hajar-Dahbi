@@ -153,6 +153,10 @@ $modules = [
             [
                 "title" => "Atelier 3 - Hooks",
                 "file" => "https://gestion-profils-e3ae49.gitlab.io/"
+            ],
+            [
+                "title" => "Atelier 3 - Manipulation des radio buttons, select avec state ,Hook",
+                "file" => "https://preferences-utilisateur-156dab.gitlab.io/"
             ]
         ]
     ],
