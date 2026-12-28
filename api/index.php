@@ -161,6 +161,10 @@ $modules = [
             [
                 "title" => "Atelier 5 - Utilisation du Hook useEffect et appel à des API avec Axios",
                 "file" => "https://worldquest-amber.vercel.app/"
+            ],
+            [
+                "title" => "Atelier 6 - PlanifyToDo",
+                "file" => "https://hajaardhb.github.io/planifytodo/"
             ]
         ]
     ],
